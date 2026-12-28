@@ -1,0 +1,76 @@
+@import "tailwindcss";
+
+@theme inline {
+  /* Core Palette — Deep Forest Charcoal, Crisp Off-White, Electric Green */
+  --color-urja-ink: #0b1410;
+  --color-urja-forest: #102019;
+  --color-urja-pine: #183026;
+  --color-urja-surface: #ffffff;
+  --color-urja-canvas: #f6f7f4;
+  --color-urja-subtle: #eff2ec;
+  --color-urja-border: #dfe4dc;
+  --color-urja-border-dark: #21342b;
+  --color-urja-muted: #5a665f;
+  --color-urja-accent: #18d171;
+  --color-urja-accent-strong: #0d9f54;
+  --color-urja-accent-soft: #e6f9ef;
+
+  /* Typography */
+  --font-sans: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), "JetBrains Mono", ui-monospace, monospace;
+}
+
+:root {
+  color-scheme: light;
+  --bg-canvas: #f6f7f4;
+  --bg-surface: #ffffff;
+  --fg-primary: #0b1410;
+  --fg-muted: #5a665f;
+  --border-subtle: #dfe4dc;
+  --accent: #18d171;
+  --accent-strong: #0d9f54;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--fg-primary);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Precision hairline architectural grid background for hero accents */
+.bg-urja-grid {
+  background-image:
+    linear-gradient(to right, rgba(24, 209, 113, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(24, 209, 113, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.bg-urja-grid-light {
+  background-image:
+    linear-gradient(to right, rgba(11, 20, 16, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(11, 20, 16, 0.04) 1px, transparent 1px);
+  background-size: 40px 40px;
+}
+
+/* Accessible focus rings */
+:focus-visible {
+  outline: 2px solid #0d9f54;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
