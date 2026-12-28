@@ -1,10 +1,7 @@
 import { createBrowserClient } from "@supabase/ssr";
+import { getSupabasePublicConfig } from "@/lib/supabase/config";
 
 export function createSupabaseBrowserClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) {
-    throw new Error("Supabase environment variables are not configured.");
-  }
-  return createBrowserClient(url, anonKey);
+  const { url, key } = getSupabasePublicConfig();
+  return createBrowserClient(url, key);
 }

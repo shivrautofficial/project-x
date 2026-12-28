@@ -36,7 +36,7 @@ Next.js App Router (RSC + API Route Handlers)
 
 To maintain real server-side business logic whether or not cloud credentials are attached:
 
-1. **Primary Mode (Supabase PostgreSQL + PostGIS):** Activated when `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` are configured. Uses Supabase Auth (`@supabase/ssr`), RLS-enforced queries, PostGIS `ST_DWithin` / `ST_Distance`, and PostgreSQL exclusion constraints (`tstzrange`).
+1. **Primary Mode (Supabase PostgreSQL + PostGIS):** Activated when `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (or the legacy `NEXT_PUBLIC_SUPABASE_ANON_KEY`) are configured. Uses Supabase Auth (`@supabase/ssr`), RLS-enforced queries, PostGIS `ST_DWithin` / `ST_Distance`, and PostgreSQL exclusion constraints (`tstzrange`).
 2. **Local Sandbox Mode (Explicitly Labeled):** When Supabase env vars are missing, API routes execute the **exact same domain services, validation schemas, state machines, compatibility engine, concurrency checks, webhook HMAC verification, and RBAC checks** against a structured server-side JSON-backed sandbox store (`lib/store/`). A visible status banner and `X-Urja-Data-Mode: sandbox` header ensure the mode is never hidden.
 
 ## 3. Booking & Concurrency Architecture

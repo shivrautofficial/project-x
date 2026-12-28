@@ -1,24 +1,22 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { getSupabasePublicConfig } from "@/lib/supabase/config";
 
-export async function createSupabaseServerClient() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-  if (!url || !anonKey) {
-    throw new Error("Supabase environment variables are not configured.");
-  }
+type CookieStore = Awaited<ReturnType<typeof cookies>>;
 
-  const cookieStore = await cookies();
+export async function createSupabaseServerClient(cookieStore?: CookieStore) {
+  const { url, key } = getSupabasePublicConfig();
+  const store = cookieStore ?? (await cookies());
 
-  return createServerClient(url, anonKey, {
+  return createServerClient(url, key, {
     cookies: {
       getAll() {
-        return cookieStore.getAll();
+        return store.getAll();
       },
       setAll(cookiesToSet) {
         try {
           cookiesToSet.forEach(({ name, value, options }) =>
-            cookieStore.set(name, value, options)
+            store.set(name, value, options)
           );
         } catch {
           // Called from a Server Component where mutating cookies is disallowed.
