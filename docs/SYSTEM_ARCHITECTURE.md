@@ -27,7 +27,7 @@ Next.js App Router (RSC + API Route Handlers)
         ├── store/         (Local sandbox repository when Supabase env unset)
         ├── maps/          (Mapbox/Google Maps boundary + coordinate fallback)
         ├── payments/      (SandboxProvider, pluggable Razorpay/Stripe boundary)
-        ├── email/         (Resend boundary + console/outbox fallback)
+        ├── email/         (server-side Resend adapter + transactional templates)
         ├── permissions/   (Server-side capability checks)
         └── validation/    (Zod schemas)
 ```
@@ -59,3 +59,23 @@ To maintain real server-side business logic whether or not cloud credentials are
 - **Residential address privacy:** Discovery endpoints redact `address_line1` and round/jitter `latitude`/`longitude` (~350m deterministic offset) for `private` locations unless the requester is the owning provider, an admin/staff member, or has a `confirmed`/`in_progress`/`completed` booking.
 - **Audit Trail:** Critical state transitions (booking status, payment status, verification decisions, review moderation, role changes, admin actions) append immutable records to `audit_logs` / `booking_events` / `payment_events`.
 - **URJA Assist Isolation:** The assistant invokes a strict allowlist of typed server functions scoped to the authenticated user. It never runs raw SQL and requires explicit user confirmation before any state-changing action.
+- **Notifications:** Recipient-scoped RLS protects reads and read-state changes. Cross-recipient booking, payment, and verification notifications use a `SECURITY DEFINER` RPC that verifies the authenticated actor against the related record and derives the recipient and dedupe key server-side.
+
+## 6. Supabase Storage & Realtime
+
+- `avatars` and `charger-photos` are public image buckets. Users can upload, replace, and delete only their own avatars; provider owners, managers, and operators can upload, replace, and delete charger photos. Store avatar paths as `<user_id>/<filename>` and charger photos as `<provider_id>/<charger_id>/<filename>`.
+- `verification-documents` is private. Store files under `<user_id>/<filename>`; only that user and staff/admin roles can read them, and only the owner can write them.
+- Provider owners/managers manage station details and access provider financial and verification data; operators can manage availability and charger photos; viewers are read-only.
+- `bookings` and `notifications` are in the `supabase_realtime` publication for inserts and updates only. Realtime `SELECT` access is RLS-scoped to booking participants and each notification's recipient; delete/truncate events are disabled because Realtime cannot apply row-level filtering to deletes.
+- Bucket limits and MIME types are in `supabase/config.jsonc`; SQL policies and publication membership are in the Storage/Realtime migration. Realtime subscriptions and Storage uploads use the existing Supabase browser client.
+
+## 7. Authentication Modes
+
+- In Supabase mode, login, registration, logout, password recovery, profile updates, and server session lookup use Supabase Auth and SSR cookies.
+- Email signup confirmation and password recovery exchange the PKCE callback code server-side. The callback rejects external `next` paths; the production app origin must be an approved HTTPS `NEXT_PUBLIC_APP_URL`.
+- The request middleware calls `auth.getUser()` to refresh/validate SSR sessions. Customer, provider, and admin layouts perform server-side session and capability checks.
+- In local sandbox mode, authentication uses a signed HTTP-only session cookie and the explicitly labeled structured JSON store.
+- Sandbox quick-login controls and deterministic demo credentials are rendered and usable only outside production and only when Supabase is not configured.
+- Registration assigns only the base `customer` capability. Provider, staff, support, and admin capabilities must be granted through trusted server/database authorization, never by client request fields.
+- Local Supabase Auth confirmations are enabled and use the local Inbucket catcher. Production SMTP sender configuration remains a manual, approval-gated dashboard operation.
+- Transactional message templates are present, but automated event-to-email delivery, a durable email retry queue, and provider delivery webhooks are not implemented. Email provider acceptance is reported as `queued`, not `delivered`.

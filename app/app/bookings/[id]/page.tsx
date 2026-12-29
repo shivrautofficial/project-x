@@ -102,6 +102,7 @@ export default function CustomerBookingDetailPage({
   };
 
   const handleCancel = async () => {
+    const payment = data?.payment;
     setBusy(true);
     try {
       const res = await fetch(`/api/v1/bookings/${id}/action`, {
@@ -113,6 +114,17 @@ export default function CustomerBookingDetailPage({
       if (!res.ok) {
         toast(json?.error?.message || "Cannot cancel booking.", "error");
         return;
+      }
+      if (payment?.status === "captured") {
+        await fetch("/api/v1/payments/refund", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            paymentId: payment.id,
+            outcome: "processed",
+            reason: "Cancelled by customer",
+          }),
+        });
       }
       toast("Booking cancelled.", "info");
       await load();

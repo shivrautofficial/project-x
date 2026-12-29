@@ -35,21 +35,30 @@ export function isMapsConfigured(): boolean {
 }
 
 export function isEmailConfigured(): boolean {
-  return Boolean(process.env.RESEND_API_KEY);
+  const sender = process.env.EMAIL_FROM?.trim() || "";
+  return Boolean(
+    process.env.RESEND_API_KEY &&
+      sender &&
+      !/\.example(?:>|$)/i.test(sender)
+  );
 }
 
 export function getSessionSecret(): string {
-  return (
-    process.env.URJA_SESSION_SECRET ||
-    "urja-local-dev-sandbox-secret-change-in-production"
-  );
+  const configured = process.env.URJA_SESSION_SECRET;
+  if (configured) return configured;
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("URJA_SESSION_SECRET must be configured in production.");
+  }
+  return "urja-local-dev-sandbox-secret-change-in-production";
 }
 
 export function getWebhookSecret(): string {
-  return (
-    process.env.PAYMENT_WEBHOOK_SECRET ||
-    "urja-sandbox-webhook-hmac-secret-local"
-  );
+  const configured = process.env.PAYMENT_WEBHOOK_SECRET;
+  if (configured) return configured;
+  if (isLivePaymentsEnabled() || process.env.VERCEL === "1") {
+    throw new Error("PAYMENT_WEBHOOK_SECRET must be configured in hosted or live environments.");
+  }
+  return "urja-sandbox-webhook-hmac-secret-local";
 }
 
 export function getPublicIntegrationFlags() {

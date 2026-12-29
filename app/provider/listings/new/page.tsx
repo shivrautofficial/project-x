@@ -13,6 +13,9 @@ export default function NewListingPage() {
   const [locations, setLocations] = useState<LocationEntity[]>([]);
   const [locationId, setLocationId] = useState("");
   const [showNewLocation, setShowNewLocation] = useState(false);
+  const [providerVerified, setProviderVerified] = useState<boolean | null>(null);
+  const [overviewLoaded, setOverviewLoaded] = useState(false);
+  const [overviewLoadFailed, setOverviewLoadFailed] = useState(false);
 
   // Location fields
   const [locName, setLocName] = useState("");
@@ -37,17 +40,34 @@ export default function NewListingPage() {
 
   useEffect(() => {
     fetch("/api/v1/provider/overview")
-      .then((r) => (r.ok ? r.json() : { locations: [] }))
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("Provider details could not be loaded."))))
       .then((j) => {
         const locs = j.locations || [];
         setLocations(locs);
+        setProviderVerified(
+          (j.providers || []).some(
+            (provider: { verificationStatus?: string; verification_status?: string }) =>
+              (provider.verificationStatus ?? provider.verification_status) === "verified"
+          )
+        );
         if (locs.length > 0) setLocationId(locs[0].id);
         else setShowNewLocation(true);
-      });
+      })
+      .catch(() => setOverviewLoadFailed(true))
+      .finally(() => setOverviewLoaded(true));
   }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!overviewLoaded || providerVerified !== true) {
+      toast(
+        providerVerified === false
+          ? "Provider verification must be approved before publishing."
+          : "Provider details are unavailable. Refresh and try again.",
+        "error"
+      );
+      return;
+    }
     setSubmitting(true);
     try {
       let targetLocationId = locationId;
@@ -116,6 +136,18 @@ export default function NewListingPage() {
         description="Enter accurate connector, voltage, and power specifications. Residential addresses remain hidden publicly."
       />
 
+      {overviewLoaded && overviewLoadFailed && (
+        <Card role="alert" className="border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+          Provider details could not be loaded. Refresh and try again.
+        </Card>
+      )}
+
+      {overviewLoaded && !overviewLoadFailed && providerVerified === false && (
+        <Card className="border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+          Provider verification must be approved before charging points can be published.
+        </Card>
+      )}
+
       <form onSubmit={handleSubmit} className="space-y-5">
         <Card className="space-y-4 p-6">
           <div className="flex items-center justify-between">
@@ -134,8 +166,8 @@ export default function NewListingPage() {
 
           {!showNewLocation && locations.length > 0 ? (
             <div>
-              <Label>Select location</Label>
-              <Select value={locationId} onChange={(e) => setLocationId(e.target.value)}>
+              <Label htmlFor="locationId">Select location</Label>
+              <Select id="locationId" value={locationId} onChange={(e) => setLocationId(e.target.value)}>
                 {locations.map((l) => (
                   <option key={l.id} value={l.id}>
                     {l.name} ({l.areaLabel})
@@ -146,16 +178,16 @@ export default function NewListingPage() {
           ) : (
             <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <Label>Location title</Label>
-                <Input required value={locName} onChange={(e) => setLocName(e.target.value)} placeholder="Home Driveway / Tech Park Bay" />
+                <Label htmlFor="locationName">Location title</Label>
+                <Input id="locationName" required value={locName} onChange={(e) => setLocName(e.target.value)} placeholder="Home Driveway / Tech Park Bay" />
               </div>
               <div>
-                <Label>Public area label</Label>
-                <Input required value={areaLabel} onChange={(e) => setAreaLabel(e.target.value)} placeholder="Indiranagar 100ft Rd Area" />
+                <Label htmlFor="locationArea">Public area label</Label>
+                <Input id="locationArea" required value={areaLabel} onChange={(e) => setAreaLabel(e.target.value)} placeholder="Indiranagar 100ft Rd Area" />
               </div>
               <div>
-                <Label>City</Label>
-                <Select value={cityId} onChange={(e) => setCityId(e.target.value)}>
+                <Label htmlFor="cityId">City</Label>
+                <Select id="cityId" value={cityId} onChange={(e) => setCityId(e.target.value)}>
                   <option value="bengaluru">Bengaluru</option>
                   <option value="mumbai">Mumbai</option>
                   <option value="delhi-ncr">Delhi NCR</option>
@@ -163,12 +195,12 @@ export default function NewListingPage() {
                 </Select>
               </div>
               <div>
-                <Label>Postal code</Label>
-                <Input required value={postalCode} onChange={(e) => setPostalCode(e.target.value)} />
+                <Label htmlFor="postalCode">Postal code</Label>
+                <Input id="postalCode" required value={postalCode} onChange={(e) => setPostalCode(e.target.value)} />
               </div>
               <div className="sm:col-span-2">
-                <Label>Exact street address (private if residential)</Label>
-                <Input required value={addressLine1} onChange={(e) => setAddressLine1(e.target.value)} placeholder="House/Plot number & lane" />
+                <Label htmlFor="addressLine1">Exact street address (private if residential)</Label>
+                <Input id="addressLine1" required value={addressLine1} onChange={(e) => setAddressLine1(e.target.value)} placeholder="House/Plot number & lane" />
               </div>
               <label className="flex items-center gap-2 text-xs font-medium text-urja-ink sm:col-span-2 cursor-pointer">
                 <input
@@ -187,20 +219,20 @@ export default function NewListingPage() {
           <h2 className="text-sm font-semibold text-urja-ink">2. Charger Specifications</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="sm:col-span-2">
-              <Label>Charger display name</Label>
-              <Input required value={name} onChange={(e) => setName(e.target.value)} placeholder="Bay 1 — 7.4 kW Type 2 AC Wallbox" />
+              <Label htmlFor="chargerName">Charger display name</Label>
+              <Input id="chargerName" required value={name} onChange={(e) => setName(e.target.value)} placeholder="Bay 1 — 7.4 kW Type 2 AC Wallbox" />
             </div>
             <div>
-              <Label>Connector standard</Label>
-              <Select value={connector} onChange={(e) => setConnector(e.target.value as ConnectorStandard)}>
+              <Label htmlFor="connector">Connector standard</Label>
+              <Select id="connector" value={connector} onChange={(e) => setConnector(e.target.value as ConnectorStandard)}>
                 {Object.entries(CONNECTOR_LABELS).map(([k, v]) => (
                   <option key={k} value={k}>{v.label}</option>
                 ))}
               </Select>
             </div>
             <div>
-              <Label>Charger type</Label>
-              <Select value={chargerType} onChange={(e) => setChargerType(e.target.value as ChargerType)}>
+              <Label htmlFor="chargerType">Charger type</Label>
+              <Select id="chargerType" value={chargerType} onChange={(e) => setChargerType(e.target.value as ChargerType)}>
                 <option value="ac_slow">AC Slow</option>
                 <option value="ac_fast">AC Fast</option>
                 <option value="dc_fast">DC Fast</option>
@@ -208,46 +240,46 @@ export default function NewListingPage() {
               </Select>
             </div>
             <div>
-              <Label>Current type</Label>
-              <Select value={currentType} onChange={(e) => setCurrentType(e.target.value as "ac" | "dc")}>
+              <Label htmlFor="currentType">Current type</Label>
+              <Select id="currentType" value={currentType} onChange={(e) => setCurrentType(e.target.value as "ac" | "dc")}>
                 <option value="ac">AC</option>
                 <option value="dc">DC</option>
               </Select>
             </div>
             <div>
-              <Label>Max power (kW)</Label>
-              <Input type="number" step="0.1" required value={maxPowerKw} onChange={(e) => setMaxPowerKw(e.target.value)} />
+              <Label htmlFor="maxPowerKw">Max power (kW)</Label>
+              <Input id="maxPowerKw" type="number" step="0.1" required value={maxPowerKw} onChange={(e) => setMaxPowerKw(e.target.value)} />
             </div>
             <div>
-              <Label>Voltage (V)</Label>
-              <Input type="number" required value={voltageV} onChange={(e) => setVoltageV(e.target.value)} />
+              <Label htmlFor="voltageV">Voltage (V)</Label>
+              <Input id="voltageV" type="number" required value={voltageV} onChange={(e) => setVoltageV(e.target.value)} />
             </div>
             <div>
-              <Label>Phases</Label>
-              <Select value={phases} onChange={(e) => setPhases(e.target.value as "1" | "3")}>
+              <Label htmlFor="phases">Phases</Label>
+              <Select id="phases" value={phases} onChange={(e) => setPhases(e.target.value as "1" | "3")}>
                 <option value="1">1-phase</option>
                 <option value="3">3-phase</option>
               </Select>
             </div>
             <div>
-              <Label>Price (₹ per kWh)</Label>
-              <Input type="number" step="0.5" required value={priceRupees} onChange={(e) => setPriceRupees(e.target.value)} />
+              <Label htmlFor="priceRupees">Price (₹ per kWh)</Label>
+              <Input id="priceRupees" type="number" step="0.5" required value={priceRupees} onChange={(e) => setPriceRupees(e.target.value)} />
             </div>
             <div>
-              <Label>Booking mode</Label>
-              <Select value={bookingMode} onChange={(e) => setBookingMode(e.target.value as "instant" | "manual")}>
+              <Label htmlFor="bookingMode">Booking mode</Label>
+              <Select id="bookingMode" value={bookingMode} onChange={(e) => setBookingMode(e.target.value as "instant" | "manual")}>
                 <option value="manual">Manual approval</option>
                 <option value="instant">Instant booking</option>
               </Select>
             </div>
             <div className="sm:col-span-2">
-              <Label>Description &amp; safety equipment</Label>
-              <Textarea required minLength={10} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Describe bay access, earthing/MCB/RCBO safety protection, cable availability…" />
+              <Label htmlFor="chargerDescription">Description &amp; safety equipment</Label>
+              <Textarea id="chargerDescription" required minLength={10} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Describe bay access, earthing/MCB/RCBO safety protection, cable availability…" />
             </div>
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="submit" disabled={submitting}>
+            <Button type="submit" disabled={submitting || !overviewLoaded || providerVerified !== true}>
               {submitting ? "Publishing…" : "Publish charging point"}
             </Button>
           </div>

@@ -7,13 +7,6 @@ import { AlertCircle, ArrowRight } from "lucide-react";
 import { Button, Card, Input, Label } from "@/components/ui/primitives";
 import { useToast } from "@/components/ui/toast";
 
-const SANDBOX_ACCOUNTS = [
-  { label: "EV Driver", email: "driver@sandbox.urja.local", dest: "/app/dashboard" },
-  { label: "Private Host", email: "host@sandbox.urja.local", dest: "/provider/dashboard" },
-  { label: "Commercial Op", email: "operator@sandbox.urja.local", dest: "/provider/dashboard" },
-  { label: "Admin", email: "admin@sandbox.urja.local", dest: "/admin/dashboard" },
-];
-
 export default function LoginPage() {
   const router = useRouter();
   const { toast } = useToast();
@@ -22,7 +15,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const handleLogin = async (loginEmail: string, loginPassword: string, destination = "/app/dashboard") => {
+  const handleLogin = async (loginEmail: string, loginPassword: string) => {
     setError(null);
     setSubmitting(true);
     try {
@@ -37,10 +30,9 @@ export default function LoginPage() {
         return;
       }
       toast(`Signed in as ${data.user.fullName}`, "success");
-      const target =
-        destination === "/app/dashboard" && data.user.capabilities.includes("admin")
-          ? "/admin/dashboard"
-          : destination;
+      const target = data.user.capabilities.includes("admin")
+        ? "/admin/dashboard"
+        : "/app/dashboard";
       router.push(target);
       router.refresh();
     } catch {
@@ -117,30 +109,6 @@ export default function LoginPage() {
         </form>
       </Card>
 
-      <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-900">
-          Sandbox Quick-Login (Local Preview Only)
-        </p>
-        <p className="mt-1 text-xs text-amber-800">
-          Password for preview accounts: <code className="font-mono font-semibold">urja-demo-password</code>
-        </p>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {SANDBOX_ACCOUNTS.map((acc) => (
-            <Button
-              key={acc.email}
-              type="button"
-              variant="secondary"
-              size="sm"
-              disabled={submitting}
-              onClick={() => handleLogin(acc.email, "urja-demo-password", acc.dest)}
-              className="justify-between"
-            >
-              <span>{acc.label}</span>
-              <ArrowRight className="h-3 w-3 text-urja-muted" />
-            </Button>
-          ))}
-        </div>
-      </div>
     </div>
   );
 }

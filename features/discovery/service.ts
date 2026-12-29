@@ -1,3 +1,4 @@
+import { isPointInBbox, isValidLatLng, type BoundingBox } from "@/lib/maps/geo";
 import { buildPublicChargerView } from "@/lib/store/sandbox-store";
 import type { SandboxDatabase } from "@/lib/store/seed-data";
 import type {
@@ -19,10 +20,12 @@ export interface ChargerSearchFilters {
   bookingMode?: BookingMode;
   providerType?: ProviderType;
   verifiedOnly?: boolean;
+  availableOnly?: boolean;
   vehicleId?: string;
   lat?: number;
   lng?: number;
   radiusKm?: number;
+  bbox?: BoundingBox | null;
   sort?: "relevance" | "distance" | "price" | "power" | "rating";
 }
 
@@ -35,6 +38,11 @@ export function searchChargersService(args: {
   const vehicle = filters.vehicleId
     ? db.vehicles.find((v) => v.id === filters.vehicleId && (!viewer || v.userId === viewer.id))
     : undefined;
+
+  const hasValidOrigin =
+    filters.lat !== undefined &&
+    filters.lng !== undefined &&
+    isValidLatLng(filters.lat, filters.lng);
 
   const query = filters.q?.trim().toLowerCase();
 
@@ -51,6 +59,13 @@ export function searchChargersService(args: {
     if (filters.providerType && provider.providerType !== filters.providerType) continue;
     if (filters.verifiedOnly && provider.verificationStatus !== "verified") continue;
 
+    if (filters.availableOnly) {
+      const hasAnyAvailableRule = db.availabilityRules.some(
+        (r) => r.chargerId === charger.id && r.isAvailable
+      );
+      if (!hasAnyAvailableRule) continue;
+    }
+
     const unitPrice =
       charger.pricingModel === "per_hour" ? charger.pricePerHourPaise : charger.pricePerKwhPaise;
     if (filters.maxPricePaise !== undefined && unitPrice > filters.maxPricePaise) continue;
@@ -60,16 +75,25 @@ export function searchChargersService(args: {
       charger,
       viewer,
       vehicle,
-      originLat: filters.lat,
-      originLng: filters.lng,
+      originLat: hasValidOrigin ? filters.lat : undefined,
+      originLng: hasValidOrigin ? filters.lng : undefined,
     });
     if (!view) continue;
 
     if (filters.cityId && view.location.cityId !== filters.cityId) continue;
+
     if (
+      hasValidOrigin &&
       filters.radiusKm !== undefined &&
       view.distanceKm !== undefined &&
       view.distanceKm > filters.radiusKm
+    ) {
+      continue;
+    }
+
+    if (
+      filters.bbox &&
+      !isPointInBbox(view.location.lat, view.location.lng, filters.bbox)
     ) {
       continue;
     }

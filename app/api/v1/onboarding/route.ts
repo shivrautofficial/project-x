@@ -4,6 +4,9 @@ import { appendAuditLog, getSandboxDb, persistSandboxDb } from "@/lib/store/sand
 import { makeId } from "@/lib/utils";
 import { onboardingSchema } from "@/lib/validation/schemas";
 import type { Provider } from "@/types/domain";
+import { isSupabaseConfigured } from "@/lib/env";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdminClient } from "@/lib/supabase/admin";
 
 export async function POST(request: Request) {
   const user = await getCurrentUser();
@@ -19,6 +22,95 @@ export async function POST(request: Request) {
   const parsed = onboardingSchema.safeParse(body);
   if (!parsed.success) {
     return errJson("VALIDATION_ERROR", parsed.error.issues[0]?.message || "Invalid onboarding data.", 400);
+  }
+
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    const providerType = parsed.data.mode === "business_provider"
+      ? "commercial"
+      : parsed.data.mode === "private_provider"
+        ? "private"
+        : null;
+    if (providerType) {
+      // Verify trusted admin role-assignment client BEFORE inserting provider rows
+      // so missing SUPABASE_SERVICE_ROLE_KEY never leaves orphaned provider records.
+      let admin;
+      try {
+        admin = createSupabaseAdminClient();
+      } catch {
+        return errJson("SERVER_AUTH_CONFIGURATION", "Trusted role assignment is not configured.", 500);
+      }
+
+      const { data: existing } = await supabase
+        .from("providers")
+        .select("id")
+        .eq("owner_user_id", user.id)
+        .eq("provider_type", providerType)
+        .maybeSingle();
+      let provider = existing;
+      if (!provider) {
+        const { data, error } = await supabase
+          .from("providers")
+          .insert({
+            owner_user_id: user.id,
+            provider_type: providerType,
+            display_name: parsed.data.displayName ||
+              (providerType === "commercial" ? `${user.fullName} Stations` : `${user.fullName}'s Charger`),
+            legal_name: parsed.data.legalName || null,
+            business_registration_no: parsed.data.businessRegistrationNo || null,
+            gst_number: parsed.data.gstNumber || null,
+            bio: parsed.data.bio || null,
+            verification_status: "not_submitted",
+          })
+          .select("*")
+          .single();
+        if (error) return errJson("PROVIDER_CREATE_FAILED", "Unable to create provider profile.", 500);
+        provider = data;
+        await supabase.from("provider_members").insert({
+          provider_id: data.id,
+          user_id: user.id,
+          member_role: "owner",
+          status: "active",
+        });
+      }
+      const role = parsed.data.mode;
+      const { error: roleError } = await admin
+        .from("user_roles")
+        .upsert({ user_id: user.id, role }, { onConflict: "user_id,role" });
+      if (roleError) {
+        return errJson("ROLE_ASSIGN_FAILED", "Unable to assign provider capability.", 500);
+      }
+      await supabase.from("profiles").update({
+        preferred_city_id: parsed.data.preferredCityId || null,
+        onboarding_completed_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      }).eq("id", user.id);
+      await supabase.from("audit_logs").insert({
+        actor_user_id: user.id,
+        actor_role: role,
+        action: "onboarding.completed",
+        entity_type: "provider",
+        entity_id: provider?.id,
+        metadata: { mode: parsed.data.mode },
+      });
+      return okJson({ provider });
+    }
+
+    // Customer-only onboarding path in Supabase mode — never fall through to sandbox store.
+    await supabase.from("profiles").update({
+      preferred_city_id: parsed.data.preferredCityId || null,
+      onboarding_completed_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    }).eq("id", user.id);
+    await supabase.from("audit_logs").insert({
+      actor_user_id: user.id,
+      actor_role: "customer",
+      action: "onboarding.completed",
+      entity_type: "profile",
+      entity_id: user.id,
+      metadata: { mode: parsed.data.mode },
+    });
+    return okJson({ user });
   }
 
   const db = getSandboxDb();

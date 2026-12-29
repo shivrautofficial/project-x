@@ -4,16 +4,18 @@ export interface OutgoingEmail {
   to: string;
   subject: string;
   body: string;
+  html?: string;
 }
 
 export interface EmailSendResult {
-  deliveryStatus: "delivered" | "queued" | "skipped";
+  deliveryStatus: "queued" | "skipped" | "failed";
   provider: "resend" | "none";
 }
 
 /**
- * Decoupled email delivery adapter. Failures or missing configuration NEVER
- * throw into core booking or payment transactions.
+ * Returns queued only when the provider accepts the request; acceptance is not
+ * proof of inbox delivery. A durable retry queue and provider event webhook are
+ * deployment prerequisites, not simulated here.
  */
 export async function sendEmailSafe(email: OutgoingEmail): Promise<EmailSendResult> {
   if (!isEmailConfigured()) {
@@ -28,18 +30,19 @@ export async function sendEmailSafe(email: OutgoingEmail): Promise<EmailSendResu
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        from: process.env.EMAIL_FROM || "URJA <no-reply@urja.example>",
+        from: process.env.EMAIL_FROM,
         to: email.to,
         subject: email.subject,
         text: email.body,
+        ...(email.html ? { html: email.html } : {}),
       }),
     });
 
     if (!res.ok) {
-      return { deliveryStatus: "queued", provider: "resend" };
+      return { deliveryStatus: "failed", provider: "resend" };
     }
-    return { deliveryStatus: "delivered", provider: "resend" };
-  } catch {
     return { deliveryStatus: "queued", provider: "resend" };
+  } catch {
+    return { deliveryStatus: "failed", provider: "resend" };
   }
 }

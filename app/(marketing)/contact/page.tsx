@@ -15,7 +15,10 @@ export default function ContactPage() {
         <Card className="p-5">
           <Mail className="h-5 w-5 text-urja-accent-strong" />
           <h2 className="mt-3 text-sm font-semibold text-urja-ink">General &amp; Support</h2>
-          <p className="mt-1 font-mono text-xs text-urja-muted">support@urja.example</p>
+          <p className="mt-1 text-xs text-urja-muted">
+            A support email will be published after an operational address is approved. Signed-in
+            users can contact URJA Assist for account-specific help.
+          </p>
         </Card>
         <Card className="p-5">
           <MapPin className="h-5 w-5 text-urja-accent-strong" />

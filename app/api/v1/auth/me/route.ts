@@ -3,6 +3,8 @@ import { getPublicIntegrationFlags } from "@/lib/env";
 import { errJson, okJson } from "@/lib/http/response";
 import { getSandboxDb, persistSandboxDb } from "@/lib/store/sandbox-store";
 import { z } from "zod";
+import { isSupabaseConfigured } from "@/lib/env";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -32,6 +34,22 @@ export async function PATCH(request: Request) {
   const parsed = profilePatchSchema.safeParse(body);
   if (!parsed.success) {
     return errJson("VALIDATION_ERROR", parsed.error.issues[0]?.message || "Invalid fields.", 400);
+  }
+
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("profiles")
+      .update({
+        full_name: parsed.data.fullName,
+        phone: parsed.data.phone,
+        preferred_city_id: parsed.data.preferredCityId,
+      })
+      .eq("id", user.id)
+      .select("*")
+      .single();
+    if (error) return errJson("PROFILE_UPDATE_FAILED", "Unable to update profile.", 500);
+    return okJson({ user: await getCurrentUser() || data });
   }
 
   const db = getSandboxDb();

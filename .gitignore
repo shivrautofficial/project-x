@@ -29,6 +29,12 @@ yarn-error.log*
 .env
 .env*.local
 
+# Supabase CLI local state
+supabase/.temp/
+
 # TypeScript
 *.tsbuildinfo
 next-env.d.ts
+
+# Local editor and MCP configuration
+.vscode/mcp.json
