@@ -3,6 +3,9 @@ import { errJson, okJson } from "@/lib/http/response";
 import { canApproveVerification } from "@/lib/permissions";
 import { appendAuditLog, appendNotification, getSandboxDb, persistSandboxDb } from "@/lib/store/sandbox-store";
 import { z } from "zod";
+import { isSupabaseConfigured } from "@/lib/env";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { insertNotificationOnce } from "@/lib/notifications";
 
 const decisionSchema = z.object({
   status: z.enum(["under_review", "verified", "rejected", "suspended"]),
@@ -23,6 +26,55 @@ export async function PATCH(
   const parsed = decisionSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return errJson("VALIDATION_ERROR", parsed.error.issues[0]?.message || "Invalid decision.", 400);
+  }
+
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    const { data: record, error: recordError } = await supabase
+      .from("verification_records")
+      .select("*")
+      .eq("id", id)
+      .maybeSingle();
+    if (recordError || !record) return errJson("NOT_FOUND", "Verification submission not found.", 404);
+    const now = new Date().toISOString();
+    const providerStatus = parsed.data.status === "verified"
+      ? "verified"
+      : parsed.data.status;
+    const { data: updatedRecord, error: updateRecordError } = await supabase
+      .from("verification_records")
+      .update({
+        status: providerStatus,
+        reviewed_by_user_id: user.id,
+        review_note: parsed.data.reviewNote || null,
+        reviewed_at: now,
+      })
+      .eq("id", id)
+      .select("*")
+      .single();
+    if (updateRecordError) return errJson("VERIFICATION_UPDATE_FAILED", "Unable to record decision.", 500);
+    const { error: providerError } = await supabase
+      .from("providers")
+      .update({
+        verification_status: providerStatus,
+        verified_at: providerStatus === "verified" ? now : null,
+        rejection_reason: providerStatus === "rejected" ? parsed.data.reviewNote || null : null,
+        updated_at: now,
+      })
+      .eq("id", record.provider_id);
+    if (providerError) return errJson("PROVIDER_UPDATE_FAILED", "Unable to update provider status.", 500);
+    await insertNotificationOnce(supabase, {
+      type: "verification_updated",
+      entity_id: id,
+    });
+    await supabase.from("audit_logs").insert({
+      actor_user_id: user.id,
+      actor_role: "admin",
+      action: `verification.${providerStatus}`,
+      entity_type: "provider",
+      entity_id: record.provider_id,
+      metadata: { recordId: id, note: parsed.data.reviewNote || null },
+    });
+    return okJson({ record: updatedRecord });
   }
 
   const db = getSandboxDb();

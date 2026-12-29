@@ -155,9 +155,7 @@ export function createInitialSandboxDatabase(): SandboxDatabase {
     },
   ];
 
-  // Clearly labeled local sandbox preview accounts (NOT real user data).
-  // All use deterministic dev password: "urja-demo-password"
-  const demoPass = hashPassword("urja-demo-password", "urja_sandbox_salt_v1");
+  // Synthetic sandbox profiles have no shared, predictable sign-in password.
 
   const profiles: Profile[] = [
     {
@@ -210,11 +208,14 @@ export function createInitialSandboxDatabase(): SandboxDatabase {
     },
   ];
 
-  const passwords: SandboxPasswordRecord[] = profiles.map((p) => ({
-    userId: p.id,
-    salt: demoPass.salt,
-    hash: demoPass.hash,
-  }));
+  const passwords: SandboxPasswordRecord[] = profiles.map((profile) => {
+    const unusablePassword = hashPassword(crypto.randomBytes(32).toString("hex"));
+    return {
+      userId: profile.id,
+      salt: unusablePassword.salt,
+      hash: unusablePassword.hash,
+    };
+  });
 
   const providers: Provider[] = [
     {

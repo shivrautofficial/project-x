@@ -92,6 +92,20 @@ export default function VehiclesPage() {
     }
   };
 
+  const handlePrimary = async (id: string) => {
+    const res = await fetch(`/api/v1/vehicles/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ isPrimary: true }),
+    });
+    if (res.ok) {
+      toast("Primary vehicle updated.", "success");
+      load();
+    } else {
+      toast("Could not update primary vehicle.", "error");
+    }
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
@@ -212,14 +226,21 @@ export default function VehiclesPage() {
                     {VEHICLE_CATEGORY_LABELS[v.category]} · {v.year} · {v.batteryKwh} kWh
                   </p>
                 </div>
-                <button
+                <div className="flex items-center gap-1">
+                  {!v.isPrimary && (
+                    <Button variant="secondary" size="sm" onClick={() => handlePrimary(v.id)}>
+                      Set primary
+                    </Button>
+                  )}
+                  <button
                   type="button"
                   onClick={() => handleDelete(v.id)}
                   className="rounded p-1 text-urja-muted hover:bg-red-50 hover:text-red-700 cursor-pointer"
                   aria-label="Delete vehicle"
                 >
                   <Trash2 className="h-4 w-4" />
-                </button>
+                  </button>
+                </div>
               </div>
               <div className="mt-4 flex flex-wrap gap-2 font-mono text-[11px]">
                 {v.connectors.map((c) => (

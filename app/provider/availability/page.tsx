@@ -5,10 +5,13 @@ import { DAY_LABELS } from "@/config/constants";
 import { Card, PageHeader } from "@/components/ui/primitives";
 import { formatMinutesAsTime } from "@/lib/utils";
 import type { AvailabilityRule, Charger } from "@/types/domain";
+import { useToast } from "@/components/ui/toast";
+import { Button } from "@/components/ui/primitives";
 
 export default function ProviderAvailabilityPage() {
   const [chargers, setChargers] = useState<Charger[]>([]);
   const [rules, setRules] = useState<AvailabilityRule[]>([]);
+  const { toast } = useToast();
 
   useEffect(() => {
     fetch("/api/v1/provider/overview")
@@ -18,6 +21,26 @@ export default function ProviderAvailabilityPage() {
         setRules(j.availabilityRules || []);
       });
   }, []);
+
+  const toggleRule = async (rule: AvailabilityRule) => {
+    const res = await fetch("/api/v1/provider/availability", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        chargerId: rule.chargerId,
+        dayOfWeek: rule.dayOfWeek,
+        startMinute: rule.startMinute,
+        endMinute: rule.endMinute,
+        isAvailable: !rule.isAvailable,
+      }),
+    });
+    const json = await res.json();
+    if (!res.ok) {
+      toast(json?.error?.message || "Could not update availability.", "error");
+      return;
+    }
+    setRules((current) => current.map((item) => item.id === rule.id ? { ...item, isAvailable: !item.isAvailable } : item));
+  };
 
   return (
     <div className="space-y-6">
@@ -41,6 +64,9 @@ export default function ProviderAvailabilityPage() {
                         ? `${formatMinutesAsTime(r.startMinute)}–${formatMinutesAsTime(r.endMinute)}`
                         : "Closed"}
                     </p>
+                    <Button type="button" variant="secondary" size="sm" className="mt-2 w-full" onClick={() => toggleRule(r)}>
+                      {r.isAvailable ? "Close" : "Open"}
+                    </Button>
                   </div>
                 ))}
               </div>

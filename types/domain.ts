@@ -412,7 +412,7 @@ export interface NotificationItem {
   href?: string;
   isRead: boolean;
   channel: "in_app" | "email";
-  deliveryStatus: "delivered" | "queued" | "skipped";
+  deliveryStatus: "delivered" | "queued" | "skipped" | "failed";
   createdAt: string;
 }
 

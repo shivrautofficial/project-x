@@ -541,6 +541,13 @@ export async function processPaymentWebhookService(args: {
     throw new DomainError("BOOKING_NOT_FOUND", "Linked booking not found.", 404);
   }
 
+  if (payload.bookingId !== booking.id) {
+    throw new DomainError("PAYMENT_BOOKING_MISMATCH", "Payment is not associated with this booking.", 409);
+  }
+  if (payload.amountPaise !== payment.amountPaise) {
+    throw new DomainError("PAYMENT_AMOUNT_MISMATCH", "Webhook amount does not match the payment snapshot.", 409);
+  }
+
   const nowIso = new Date().toISOString();
 
   if (payload.eventType === "payment.captured") {

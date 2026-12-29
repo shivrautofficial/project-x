@@ -13,6 +13,7 @@ import {
   canAccessAdmin,
   canApproveVerification,
   canManageProvider,
+  canPublishProviderInfrastructure,
   canViewExactLocation,
 } from "@/lib/permissions";
 import {
@@ -339,6 +340,15 @@ describe("URJA Marketplace Core Scenarios", () => {
     const commProvider = db.providers.find((p) => p.id === "prv_demo_comm_blr")!;
     expect(canManageProvider(getPrivateHost(), commProvider)).toBe(false);
     expect(canManageProvider(getCommercialOp(), commProvider)).toBe(true);
+  });
+
+  it("prevents unverified providers from publishing charging infrastructure", () => {
+    const provider = db.providers.find((p) => p.ownerUserId === getPrivateHost().id)!;
+    provider.verificationStatus = "pending";
+    expect(canPublishProviderInfrastructure(provider)).toBe(false);
+
+    provider.verificationStatus = "verified";
+    expect(canPublishProviderInfrastructure(provider)).toBe(true);
   });
 
   it("11. rejects reviews for bookings that are not completed and allows them once completed", async () => {

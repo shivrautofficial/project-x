@@ -41,6 +41,12 @@ export function canManageProvider(
   return provider.ownerUserId === profile.id;
 }
 
+export function canPublishProviderInfrastructure(
+  provider: Pick<Provider, "verificationStatus"> | null | undefined
+): boolean {
+  return provider?.verificationStatus === "verified";
+}
+
 /**
  * Residential locations stay masked publicly. Exact address & coordinates are
  * revealed ONLY to the owning provider, admin/staff, or a customer with an

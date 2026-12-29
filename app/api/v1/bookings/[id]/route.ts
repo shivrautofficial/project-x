@@ -2,6 +2,8 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { errJson, okJson } from "@/lib/http/response";
 import { canAccessAdmin, canManageProvider, canViewExactLocation } from "@/lib/permissions";
 import { getSandboxDb, sweepExpiredBookings } from "@/lib/store/sandbox-store";
+import { isSupabaseConfigured } from "@/lib/env";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export async function GET(
   _request: Request,
@@ -10,6 +12,34 @@ export async function GET(
   const user = await getCurrentUser();
   if (!user) return errJson("UNAUTHORIZED", "Sign in required.", 401);
   const { id } = await context.params;
+
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    const { data: booking, error } = await supabase
+      .from("bookings")
+      .select("*, chargers(*), locations(*), providers(*), vehicles(*), payments(*), charging_sessions(*), reviews(*), booking_events(*)")
+      .eq("id", id)
+      .maybeSingle();
+    if (error) return errJson("BOOKING_LOAD_FAILED", "Unable to load booking.", 500);
+    if (!booking) return errJson("NOT_FOUND", "Booking not found.", 404);
+    const isCustomer = booking.customer_id === user.id;
+    const isAdmin = canAccessAdmin(user);
+    if (!isCustomer && !isAdmin) {
+      return errJson("FORBIDDEN", "You do not have access to this booking.", 403);
+    }
+    return okJson({
+      booking,
+      charger: booking.chargers,
+      provider: booking.providers,
+      location: booking.locations,
+      vehicle: booking.vehicles,
+      payment: booking.payments?.[0] || null,
+      session: booking.charging_sessions?.[0] || null,
+      review: booking.reviews?.[0] || null,
+      events: booking.booking_events || [],
+      roleContext: { isCustomer, isProvider: false, isAdmin },
+    });
+  }
 
   const db = getSandboxDb();
   sweepExpiredBookings(db);

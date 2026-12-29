@@ -94,17 +94,17 @@ export default function ProviderVerificationPage() {
         <form onSubmit={submit} className="mt-4 space-y-4">
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <Label>Document label</Label>
-              <Input required value={docLabel} onChange={(e) => setDocLabel(e.target.value)} />
+              <Label htmlFor="documentLabel">Document label</Label>
+              <Input id="documentLabel" required value={docLabel} onChange={(e) => setDocLabel(e.target.value)} />
             </div>
             <div>
-              <Label>Storage reference (Supabase Storage path)</Label>
-              <Input required value={docRef} onChange={(e) => setDocRef(e.target.value)} />
+              <Label htmlFor="documentReference">Storage reference (Supabase Storage path)</Label>
+              <Input id="documentReference" required value={docRef} onChange={(e) => setDocRef(e.target.value)} />
             </div>
           </div>
           <div>
-            <Label>Reviewer notes</Label>
-            <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Electrical protection details, earthing check, site permit notes…" />
+            <Label htmlFor="reviewerNotes">Reviewer notes</Label>
+            <Textarea id="reviewerNotes" value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Electrical protection details, earthing check, site permit notes…" />
           </div>
           <label className="flex items-start gap-2.5 text-xs text-urja-ink cursor-pointer">
             <input

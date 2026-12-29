@@ -5,10 +5,46 @@ import { deriveProviderBalance, getSandboxDb } from "@/lib/store/sandbox-store";
 import { VERIFICATION_STATUS_META } from "@/config/constants";
 import { Badge, Card, PageHeader } from "@/components/ui/primitives";
 import { formatPaise } from "@/lib/utils";
+import { isSupabaseConfigured } from "@/lib/env";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 
 export default async function ProviderDashboardPage() {
   const user = await getCurrentUser();
   if (!user) return null;
+
+  if (isSupabaseConfigured()) {
+    const supabase = await createSupabaseServerClient();
+    const { data: providers } = await supabase
+      .from("providers")
+      .select("*")
+      .eq("owner_user_id", user.id);
+    const providerIds = (providers || []).map((provider) => provider.id);
+    const [{ data: locations }, { data: chargers }, { data: bookings }] = await Promise.all([
+      providerIds.length ? supabase.from("locations").select("id").in("provider_id", providerIds) : Promise.resolve({ data: [] }),
+      providerIds.length ? supabase.from("chargers").select("id,status").in("provider_id", providerIds) : Promise.resolve({ data: [] }),
+      providerIds.length ? supabase.from("bookings").select("status,provider_net_paise").in("provider_id", providerIds) : Promise.resolve({ data: [] }),
+    ]);
+    const pendingRequests = (bookings || []).filter((booking) => booking.status === "pending_provider").length;
+    const netEarned = (bookings || [])
+      .filter((booking) => ["confirmed", "completed", "in_progress"].includes(booking.status))
+      .reduce((sum, booking) => sum + Number(booking.provider_net_paise || 0), 0);
+    const verification = providers?.[0]?.verification_status || "not_submitted";
+    return (
+      <div className="space-y-6">
+        <PageHeader
+          eyebrow="Provider Hub"
+          title="Manage locations, chargers & earnings"
+          description="Operate private wallboxes or commercial multi-bay stations."
+        />
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Card className="p-4"><p className="text-xs text-urja-muted">Charging points</p><p className="mt-2 font-mono text-2xl font-semibold">{chargers?.length || 0}</p><p className="text-[11px] text-urja-muted">Across {locations?.length || 0} location(s)</p></Card>
+          <Card className="p-4"><p className="text-xs text-urja-muted">Pending requests</p><p className="mt-2 font-mono text-2xl font-semibold">{pendingRequests}</p></Card>
+          <Card className="p-4"><p className="text-xs text-urja-muted">Confirmed/completed net</p><p className="mt-2 font-mono text-2xl font-semibold">{formatPaise(netEarned, true)}</p></Card>
+          <Card className="p-4"><p className="text-xs text-urja-muted">Verification</p><div className="mt-2"><Badge tone={VERIFICATION_STATUS_META[verification as keyof typeof VERIFICATION_STATUS_META]?.tone || "neutral"}>{VERIFICATION_STATUS_META[verification as keyof typeof VERIFICATION_STATUS_META]?.label || verification}</Badge></div></Card>
+        </div>
+      </div>
+    );
+  }
 
   const db = getSandboxDb();
   const providers = db.providers.filter((p) => p.ownerUserId === user.id);

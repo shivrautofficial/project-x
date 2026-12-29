@@ -21,8 +21,11 @@ All endpoints return JSON with a consistent envelope and are designed to be cons
 
 ### Auth & Identity
 - `POST /api/v1/auth/register` — Register account (server assigns `customer` base capability; client cannot self-assign `admin`/`staff`).
+- `GET /api/v1/auth/callback` — Exchanges the Supabase PKCE code for an SSR session and redirects only to a same-origin path.
 - `POST /api/v1/auth/login` — Authenticate and set HTTP-only session cookie.
 - `POST /api/v1/auth/logout` — Clear session cookie.
+- `POST /api/v1/auth/resend-confirmation` — Request a signup confirmation email without revealing whether an address has an account.
+- `POST /api/v1/auth/forgot-password` | `POST /api/v1/auth/reset-password` — Request recovery and update the password only with a valid recovery session.
 - `GET /api/v1/auth/me` — Current authenticated profile + server-derived capabilities.
 - `PATCH /api/v1/profile` — Update own profile fields.
 - `POST /api/v1/onboarding` — Complete customer, private-provider, or commercial-provider onboarding (adds appropriate provider capability via server rules; never admin/staff).
@@ -59,6 +62,7 @@ All endpoints return JSON with a consistent envelope and are designed to be cons
 - `POST /api/v1/reviews/[id]/response` (enforces owning provider)
 - `POST /api/v1/reviews/[id]/report`
 - `GET /api/v1/notifications` | `PATCH /api/v1/notifications`
+- Notification reads and read-state updates are recipient-scoped; system-generated cross-recipient events use the authorization-checked database RPC and a unique event key.
 
 ### URJA Assist
 - `POST /api/v1/assist` — Permission-aware contextual assistant supporting typed tool calls (`search_chargers`, `compare_chargers`, `check_availability`, `get_booking_status`, `get_vehicle_compatibility`, `get_provider_info`, `create_support_ticket`) with explicit confirmation flags and graceful fallback when OpenAI is unconfigured.

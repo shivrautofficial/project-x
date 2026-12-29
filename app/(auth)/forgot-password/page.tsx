@@ -8,6 +8,31 @@ import { Button, Card, Input, Label } from "@/components/ui/primitives";
 export default function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
   const [sent, setSent] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setError(null);
+    setSubmitting(true);
+    try {
+      const response = await fetch("/api/v1/auth/forgot-password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      if (!response.ok) {
+        const body = await response.json();
+        setError(body?.error?.message || "Unable to request password reset.");
+        return;
+      }
+      setSent(true);
+    } catch {
+      setError("Network error. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -26,8 +51,8 @@ export default function ForgotPasswordPage() {
               Request recorded
             </div>
             <p className="text-urja-muted">
-              When Supabase Auth &amp; email delivery are configured in <code>.env.local</code>, a
-              reset link will be sent to <strong>{email}</strong>.
+              If an account exists for this address and email delivery is configured, a password
+              reset link will arrive shortly.
             </p>
             <Link href="/login" className="inline-block text-xs font-semibold text-urja-ink underline">
               Return to sign in
@@ -36,11 +61,9 @@ export default function ForgotPasswordPage() {
         ) : (
           <form
             className="space-y-4"
-            onSubmit={(e) => {
-              e.preventDefault();
-              setSent(true);
-            }}
+            onSubmit={submit}
           >
+            {error && <p className="text-sm text-red-700">{error}</p>}
             <div>
               <Label htmlFor="fp-email">Email address</Label>
               <Input
@@ -52,8 +75,8 @@ export default function ForgotPasswordPage() {
                 placeholder="you@example.com"
               />
             </div>
-            <Button type="submit" className="w-full">
-              Send reset link
+            <Button type="submit" className="w-full" disabled={submitting}>
+              {submitting ? "Sending…" : "Send reset link"}
             </Button>
           </form>
         )}

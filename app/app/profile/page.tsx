@@ -13,6 +13,8 @@ export default function ProfilePage() {
   const [phone, setPhone] = useState("");
   const [city, setCity] = useState("bengaluru");
   const [saving, setSaving] = useState(false);
+  const [deletionReason, setDeletionReason] = useState("");
+  const [requestingDeletion, setRequestingDeletion] = useState(false);
 
   useEffect(() => {
     fetch("/api/v1/auth/me")
@@ -43,6 +45,21 @@ export default function ProfilePage() {
       }
     } finally {
       setSaving(false);
+    }
+  };
+
+  const requestDeletion = async () => {
+    setRequestingDeletion(true);
+    try {
+      const res = await fetch("/api/v1/auth/account-deletion", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reason: deletionReason || undefined }),
+      });
+      if (res.ok) toast("Deletion request submitted for review.", "success");
+      else toast("Could not submit deletion request.", "error");
+    } finally {
+      setRequestingDeletion(false);
     }
   };
 
@@ -89,6 +106,28 @@ export default function ProfilePage() {
             </Button>
           </div>
         </form>
+      </Card>
+      <Card className="border-red-200 p-6">
+        <h2 className="text-sm font-semibold text-red-800">Account deletion request</h2>
+        <p className="mt-1 text-xs text-urja-muted">
+          Submit a review request. URJA will not permanently delete account or booking records until authorized.
+        </p>
+        <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+          <Input
+            value={deletionReason}
+            onChange={(event) => setDeletionReason(event.target.value)}
+            placeholder="Optional reason"
+            aria-label="Deletion request reason"
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={requestingDeletion}
+            onClick={requestDeletion}
+          >
+            {requestingDeletion ? "Submitting…" : "Request deletion"}
+          </Button>
+        </div>
       </Card>
     </div>
   );

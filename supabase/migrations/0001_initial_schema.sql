@@ -3,7 +3,7 @@
 -- =============================================================================
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
-CREATE EXTENSION IF NOT EXISTS "postgis";
+CREATE EXTENSION IF NOT EXISTS "postgis" WITH SCHEMA "extensions";
 CREATE EXTENSION IF NOT EXISTS "btree_gist";
 
 -- Enums
@@ -45,7 +45,7 @@ CREATE TABLE public.cities (
   state text NOT NULL,
   country text NOT NULL DEFAULT 'IN',
   timezone text NOT NULL DEFAULT 'Asia/Kolkata',
-  center geography(Point, 4326) NOT NULL,
+  center extensions.geography(Point, 4326) NOT NULL,
   radius_km numeric(6,2) NOT NULL DEFAULT 35,
   is_active boolean NOT NULL DEFAULT true,
   created_at timestamptz NOT NULL DEFAULT now()
@@ -131,8 +131,8 @@ CREATE TABLE public.locations (
   name text NOT NULL,
   area_label text NOT NULL,
   is_residential boolean NOT NULL DEFAULT false,
-  public_geog geography(Point, 4326) NOT NULL,
-  exact_geog geography(Point, 4326) NOT NULL,
+  public_geog extensions.geography(Point, 4326) NOT NULL,
+  exact_geog extensions.geography(Point, 4326) NOT NULL,
   address_line1 text NOT NULL,
   address_line2 text,
   postal_code text NOT NULL,

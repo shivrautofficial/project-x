@@ -23,6 +23,13 @@ export async function createSupabaseMiddlewareClient(request: NextRequest) {
     },
   });
 
-  await supabase.auth.getUser();
+  try {
+    await supabase.auth.getUser();
+  } catch {
+    // Do not block navigation if Supabase is temporarily unreachable
+  }
+
   return supabaseResponse;
 }
+
+export const updateSession = createSupabaseMiddlewareClient;

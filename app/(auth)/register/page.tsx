@@ -32,6 +32,10 @@ export default function RegisterPage() {
         setError(data?.error?.message || "Could not create account.");
         return;
       }
+      if (data.confirmationRequired) {
+        router.push("/verify-email");
+        return;
+      }
       toast("Account created! Complete your onboarding.", "success");
       router.push("/onboarding");
       router.refresh();
